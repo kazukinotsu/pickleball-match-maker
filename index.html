@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pickleball Match Maker</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', sans-serif;
+    background: #f0f4f0; color: #1a2e1a; min-height: 100vh;
+  }
+  .container { max-width: 820px; margin: 0 auto; padding: 24px 16px; }
+  header { text-align: center; margin-bottom: 28px; }
+  header h1 { font-size: 28px; font-weight: 700; color: #1a5c2a; margin-bottom: 4px; }
+  header h1 span { font-size: 32px; }
+  header p { color: #5a7a5a; font-size: 14px; }
+  .card {
+    background: #fff; border-radius: 16px; padding: 24px;
+    margin-bottom: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  }
+  .card-title {
+    font-size: 16px; font-weight: 600; color: #2a6a3a;
+    margin-bottom: 4px; display: flex; align-items: center; gap: 8px;
+  }
+  .card-subtitle { font-size: 12px; color: #8aaa8a; margin-bottom: 14px; }
+
+  /* === Event management === */
+  .event-bar {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  }
+  .event-bar input[type="text"] {
+    flex: 1; min-width: 140px; padding: 8px 12px; border: 2px solid #d0e0d0;
+    border-radius: 8px; font-size: 14px; outline: none;
+  }
+  .event-bar input[type="text"]:focus { border-color: #4a9a5a; }
+  .event-bar select {
+    padding: 8px 10px; border: 2px solid #d0e0d0; border-radius: 8px;
+    font-size: 14px; background: #fff; outline: none; min-width: 120px;
+  }
+  .btn-sm {
+    padding: 8px 14px; border: 1px solid #c0d0c0; border-radius: 8px;
+    background: #f5faf5; color: #2a6a3a; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s; white-space: nowrap;
+  }
+  .btn-sm:hover { background: #e0f0e0; border-color: #4a9a5a; }
+  .btn-sm.danger { color: #a05050; border-color: #d0b0b0; background: #fdf8f8; }
+  .btn-sm.danger:hover { background: #fdf0f0; border-color: #c08080; }
+  .btn-sm:disabled { opacity: 0.4; cursor: default; }
+  .event-divider { width: 1px; height: 28px; background: #d0ddd0; }
+
+  /* === Player list === */
+  .player-list { display: flex; flex-direction: column; gap: 0; }
+  .player-row { display: flex; align-items: center; gap: 5px; padding: 3px 0; }
+  .row-controls { display: flex; gap: 2px; flex-shrink: 0; }
+  .btn-icon {
+    width: 26px; height: 26px; border: 1px solid #d0ddd0; border-radius: 5px;
+    background: #f5faf5; color: #6a9a6a; font-size: 13px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; transition: all 0.15s;
+    padding: 0; line-height: 1;
+  }
+  .btn-icon:hover { background: #ddf0dd; border-color: #4a9a5a; color: #2a6a3a; }
+  .btn-icon:disabled { opacity: 0.2; cursor: default; }
+  .btn-icon.remove { background: #fdf5f5; color: #c55; border-color: #e0cccc; }
+  .btn-icon.remove:hover { background: #fdeaea; border-color: #c08080; }
+  .btn-icon.insert { color: #3a8ad0; border-color: #b0c8e0; background: #f5f8ff; }
+  .btn-icon.insert:hover { background: #e8f0ff; border-color: #6a9ac0; }
+
+  .player-rank {
+    width: 24px; height: 24px; border-radius: 50%; display: flex;
+    align-items: center; justify-content: center; font-size: 10px;
+    font-weight: 700; color: #fff; flex-shrink: 0;
+  }
+  .rank-top { background: #e6a817; }
+  .rank-mid { background: #4a9a5a; }
+  .rank-low { background: #7a9aba; }
+  .player-input {
+    flex: 1; padding: 8px 10px; border: 2px solid #e0e8e0; border-radius: 8px;
+    font-size: 14px; outline: none; transition: border-color 0.2s; min-width: 0;
+  }
+  .player-input:focus { border-color: #4a9a5a; }
+  .player-input::placeholder { color: #bcc; }
+
+  .list-actions { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
+  .btn-add {
+    padding: 9px 18px; border: 2px dashed #b0d0b0; border-radius: 10px;
+    background: transparent; color: #4a9a5a; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .btn-add:hover { background: #e8f5e8; border-color: #4a9a5a; }
+
+  /* === Settings === */
+  .settings-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .settings-row label { font-size: 14px; font-weight: 600; color: #3a6a3a; }
+  .round-select {
+    padding: 8px 12px; border: 2px solid #d0e0d0; border-radius: 8px;
+    font-size: 14px; background: #fff; color: #1a2e1a; outline: none;
+  }
+  .player-count { margin-left: auto; font-size: 13px; color: #7a9a7a; }
+
+  /* === Action buttons === */
+  .btn-row { display: flex; gap: 10px; margin-bottom: 24px; }
+  .btn-generate {
+    flex: 1; padding: 16px; border: none; border-radius: 14px;
+    background: linear-gradient(135deg, #2a8a3a, #1a6a2a); color: #fff;
+    font-size: 18px; font-weight: 700; cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.2s;
+    box-shadow: 0 4px 16px rgba(30,100,40,0.3);
+  }
+  .btn-generate:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(30,100,40,0.4); }
+  .btn-generate:active { transform: translateY(0); }
+  .btn-generate:disabled { background: #b0c0b0; cursor: not-allowed; box-shadow: none; transform: none; }
+  .btn-reset {
+    padding: 16px 20px; border: 2px solid #d0b0b0; border-radius: 14px;
+    background: #fff; color: #a05050; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s; white-space: nowrap;
+  }
+  .btn-reset:hover { background: #fdf0f0; border-color: #c08080; }
+  .hidden { display: none; }
+
+  /* === History banner === */
+  .history-banner {
+    background: #eef5ff; border: 1px solid #c0d8f0; border-radius: 10px;
+    padding: 10px 16px; margin-bottom: 16px; font-size: 13px; color: #3a5a8a;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  /* === Results === */
+  .round-header {
+    font-size: 18px; font-weight: 700; color: #1a5c2a;
+    margin-bottom: 14px; padding-bottom: 8px; border-bottom: 2px solid #d0e8d0;
+  }
+  .courts-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px; margin-bottom: 12px;
+  }
+  .court-card {
+    background: #f5faf5; border-radius: 12px; padding: 16px; border: 1px solid #d8e8d8;
+  }
+  .court-label {
+    font-size: 13px; font-weight: 700; color: #5a8a5a; margin-bottom: 12px;
+    text-align: center; letter-spacing: 1px;
+  }
+  .team {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; border-radius: 8px; margin-bottom: 4px;
+  }
+  .team-a { background: #e3f0ff; }
+  .team-b { background: #fff3e0; }
+  .team-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .dot-a { background: #3a8ad0; }
+  .dot-b { background: #e09030; }
+  .team-players { font-size: 14px; font-weight: 600; color: #2a3a4a; }
+  .vs-label { text-align: center; font-size: 12px; font-weight: 700; color: #aaa; margin: 2px 0; }
+  .rest-info {
+    font-size: 13px; color: #8a7a5a; background: #faf5e8;
+    padding: 8px 14px; border-radius: 8px; display: inline-block;
+  }
+  .rest-info span { font-weight: 600; }
+
+  /* === Summary === */
+  .summary-card {
+    background: #f8faf8; border: 1px solid #d0e0d0;
+    border-radius: 12px; padding: 16px; margin-top: 8px;
+  }
+  .summary-title { font-size: 14px; font-weight: 600; color: #3a6a3a; margin-bottom: 10px; }
+  .summary-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 6px; font-size: 13px;
+  }
+  .summary-item {
+    display: flex; justify-content: space-between; padding: 4px 8px;
+    background: #fff; border-radius: 6px;
+  }
+  .summary-name { font-weight: 600; color: #2a4a2a; }
+  .summary-stat { color: #6a8a6a; }
+
+  @media (max-width: 520px) {
+    .container { padding: 16px 10px; }
+    .card { padding: 16px; }
+    header h1 { font-size: 22px; }
+    .courts-grid { grid-template-columns: 1fr; }
+    .btn-row { flex-direction: column; }
+    .btn-reset { text-align: center; }
+    .event-bar { gap: 6px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1><span>🏓</span> Pickleball Match Maker</h1>
+    <p>List players from most to least experienced, then click Generate!</p>
+  </header>
+
+  <!-- Event Management -->
+  <div class="card">
+    <div class="card-title">📁 Event</div>
+    <div class="card-subtitle">Save and load events to keep match history across sessions.</div>
+    <div class="event-bar">
+      <input type="text" id="eventName" placeholder="Event name...">
+      <button class="btn-sm" onclick="saveEvent()">💾 Save</button>
+      <div class="event-divider"></div>
+      <select id="eventSelect"><option value="">-- Saved Events --</option></select>
+      <button class="btn-sm" onclick="loadEvent()">📂 Load</button>
+      <button class="btn-sm danger" onclick="deleteEvent()">🗑️</button>
+    </div>
+  </div>
+
+  <!-- Player Input -->
+  <div class="card">
+    <div class="card-title">👥 Players</div>
+    <div class="card-subtitle">More experienced players go higher. Blank rows are skipped automatically.</div>
+    <div class="player-list" id="playerList"></div>
+    <div class="list-actions">
+      <button class="btn-add" id="btnAdd" onclick="addRow()">+ Add Row</button>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div class="card">
+    <div class="settings-row">
+      <label>Rounds</label>
+      <select class="round-select" id="roundSelect">
+        <option value="auto">Auto</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+        <option value="6">6</option>
+        <option value="7">7</option>
+        <option value="8">8</option>
+      </select>
+      <span class="player-count" id="playerCount">Active: 0</span>
+    </div>
+  </div>
+
+  <!-- History banner -->
+  <div class="history-banner hidden" id="historyBanner">
+    📋 <span id="historyText"></span>
+  </div>
+
+  <!-- Actions -->
+  <div class="btn-row">
+    <button class="btn-generate" id="btnGenerate" onclick="generate()">🎯 Generate Matches!</button>
+    <button class="btn-reset hidden" id="btnReset" onclick="resetHistory()">Reset History</button>
+  </div>
+
+  <!-- Results -->
+  <div id="results"></div>
+</div>
+
+<script>
+const MAX_ROWS = 30;
+const INIT_ROWS = 8;
+const STORAGE_KEY = 'pb_match_maker_events';
+
+// =============================================
+// Global play history (keyed by player names)
+// =============================================
+let history = { partners: {}, courts: {}, games: {}, totalRounds: 0 };
+
+function hKey(a, b) { return a < b ? a + '|' + b : b + '|' + a; }
+
+function resetHistory() {
+  history = { partners: {}, courts: {}, games: {}, totalRounds: 0 };
+  document.getElementById('results').innerHTML = '';
+  updateHistoryBanner();
+}
+
+function updateHistoryBanner() {
+  const banner = document.getElementById('historyBanner');
+  const text = document.getElementById('historyText');
+  const resetBtn = document.getElementById('btnReset');
+  if (history.totalRounds > 0) {
+    banner.classList.remove('hidden');
+    resetBtn.classList.remove('hidden');
+    text.textContent = `${history.totalRounds} round(s) played so far. New matches will consider past pairings.`;
+  } else {
+    banner.classList.add('hidden');
+    resetBtn.classList.add('hidden');
+  }
+}
+
+// =============================================
+// Event Save / Load (localStorage)
+// =============================================
+function getSavedEvents() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+  catch { return {}; }
+}
+
+function refreshEventSelect() {
+  const sel = document.getElementById('eventSelect');
+  const events = getSavedEvents();
+  sel.innerHTML = '<option value="">-- Saved Events --</option>';
+  Object.keys(events).sort().forEach(name => {
+    const opt = document.createElement('option');
+    opt.value = name; opt.textContent = name;
+    sel.appendChild(opt);
+  });
+}
+
+function saveEvent() {
+  const name = document.getElementById('eventName').value.trim();
+  if (!name) { alert('Enter an event name first.'); return; }
+  const events = getSavedEvents();
+  events[name] = {
+    rows: getAllRowValues(),
+    history: JSON.parse(JSON.stringify(history)),
+    roundSelect: document.getElementById('roundSelect').value
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+  refreshEventSelect();
+  document.getElementById('eventSelect').value = name;
+  showToast('Event saved!');
+}
+
+function loadEvent() {
+  const name = document.getElementById('eventSelect').value;
+  if (!name) { alert('Select an event to load.'); return; }
+  const events = getSavedEvents();
+  const ev = events[name];
+  if (!ev) return;
+
+  // Restore rows
+  const list = document.getElementById('playerList');
+  list.innerHTML = '';
+  ev.rows.forEach(val => addRow(val, true));
+  if (ev.rows.length === 0) for (let i = 0; i < INIT_ROWS; i++) addRow('', true);
+
+  // Restore history
+  history = ev.history || { partners: {}, courts: {}, games: {}, totalRounds: 0 };
+  document.getElementById('roundSelect').value = ev.roundSelect || 'auto';
+  document.getElementById('eventName').value = name;
+  document.getElementById('results').innerHTML = '';
+  updateUI();
+  updateHistoryBanner();
+  showToast('Event loaded!');
+}
+
+function deleteEvent() {
+  const name = document.getElementById('eventSelect').value;
+  if (!name) return;
+  if (!confirm(`Delete event "${name}"?`)) return;
+  const events = getSavedEvents();
+  delete events[name];
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+  refreshEventSelect();
+  showToast('Event deleted.');
+}
+
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.textContent = msg;
+  Object.assign(t.style, {
+    position:'fixed', bottom:'24px', left:'50%', transform:'translateX(-50%)',
+    background:'#2a6a3a', color:'#fff', padding:'10px 24px', borderRadius:'10px',
+    fontSize:'14px', fontWeight:'600', zIndex:'999', boxShadow:'0 4px 16px rgba(0,0,0,0.2)',
+    transition:'opacity 0.3s'
+  });
+  document.body.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 1800);
+}
+
+// =============================================
+// Player list UI
+// =============================================
+function getRankClass(index, total) {
+  if (total <= 1) return 'rank-mid';
+  const ratio = index / (total - 1);
+  if (ratio < 0.33) return 'rank-top';
+  if (ratio < 0.67) return 'rank-mid';
+  return 'rank-low';
+}
+
+function createRowElement(name) {
+  const row = document.createElement('div');
+  row.className = 'player-row';
+  row.innerHTML = `
+    <div class="row-controls">
+      <button class="btn-icon" onclick="moveUp(this)" title="Move up">▲</button>
+      <button class="btn-icon" onclick="moveDown(this)" title="Move down">▼</button>
+    </div>
+    <div class="player-rank rank-mid">-</div>
+    <input class="player-input" type="text" placeholder="" value="${esc(name || '')}" maxlength="20"
+           oninput="updateUI()">
+    <div class="row-controls">
+      <button class="btn-icon insert" onclick="insertBelow(this)" title="Insert blank row below">+</button>
+      <button class="btn-icon remove" onclick="removeRow(this)" title="Remove row">×</button>
+    </div>
+  `;
+  return row;
+}
+
+function addRow(name, skipUpdate) {
+  const list = document.getElementById('playerList');
+  if (list.children.length >= MAX_ROWS) return;
+  list.appendChild(createRowElement(name));
+  if (!skipUpdate) {
+    updateUI();
+    if (!name) {
+      const inputs = list.querySelectorAll('.player-input');
+      inputs[inputs.length - 1].focus();
+    }
+  }
+}
+
+function insertBelow(btn) {
+  const row = btn.closest('.player-row');
+  const list = document.getElementById('playerList');
+  if (list.children.length >= MAX_ROWS) return;
+  const newRow = createRowElement('');
+  row.after(newRow);
+  updateUI();
+  newRow.querySelector('.player-input').focus();
+}
+
+function removeRow(btn) {
+  const list = document.getElementById('playerList');
+  if (list.children.length <= 1) return;
+  btn.closest('.player-row').remove();
+  updateUI();
+}
+
+function moveUp(btn) {
+  const row = btn.closest('.player-row');
+  const prev = row.previousElementSibling;
+  if (prev) row.parentNode.insertBefore(row, prev);
+  updateUI();
+}
+
+function moveDown(btn) {
+  const row = btn.closest('.player-row');
+  const next = row.nextElementSibling;
+  if (next) row.parentNode.insertBefore(next, row);
+  updateUI();
+}
+
+function getAllRowValues() {
+  return Array.from(document.querySelectorAll('.player-input')).map(inp => inp.value);
+}
+
+function getFilledNames() {
+  const names = [];
+  document.querySelectorAll('.player-input').forEach(inp => {
+    const v = inp.value.trim();
+    if (v) names.push(v);
+  });
+  return names;
+}
+
+function updateUI() {
+  const rows = document.querySelectorAll('.player-row');
+  const filled = getFilledNames();
+  const total = filled.length;
+  let filledIdx = 0;
+
+  rows.forEach((row, i) => {
+    const badge = row.querySelector('.player-rank');
+    const name = row.querySelector('.player-input').value.trim();
+    const btns = row.querySelectorAll('.row-controls:first-child .btn-icon');
+
+    btns[0].disabled = i === 0;                    // up
+    btns[1].disabled = i === rows.length - 1;      // down
+
+    if (name) {
+      filledIdx++;
+      badge.textContent = filledIdx;
+      badge.className = 'player-rank ' + getRankClass(filledIdx - 1, total);
+      badge.style.opacity = '1';
+    } else {
+      badge.textContent = '-';
+      badge.className = 'player-rank rank-mid';
+      badge.style.opacity = '0.25';
+    }
+  });
+
+  document.getElementById('playerCount').textContent = `Active: ${total}`;
+  document.getElementById('btnAdd').style.display = rows.length >= MAX_ROWS ? 'none' : '';
+  document.getElementById('btnGenerate').disabled = total < 4;
+}
+
+// =============================================
+// Algorithm
+// =============================================
+function pairKey(a, b) { return Math.min(a,b) + ',' + Math.max(a,b); }
+
+function buildRestSchedule(N, numRest, numRounds, existingGames) {
+  if (numRest === 0) return Array.from({ length: numRounds }, () => new Set());
+  const restCount = new Array(N).fill(0);
+  const schedule = [];
+  for (let r = 0; r < numRounds; r++) {
+    const cand = Array.from({ length: N }, (_, i) => i);
+    cand.sort((a, b) => {
+      const tA = restCount[a] * 1000 - (existingGames[a] || 0);
+      const tB = restCount[b] * 1000 - (existingGames[b] || 0);
+      if (tA !== tB) return tA - tB;
+      return b - a;
+    });
+    const rest = new Set(cand.slice(0, numRest));
+    schedule.push(rest);
+    for (const idx of rest) restCount[idx]++;
+  }
+  return schedule;
+}
+
+function generateRounds(names, numRounds) {
+  const N = names.length;
+  if (N < 4) return null;
+  const numCourts = Math.floor(N / 4);
+  const numRest = N % 4;
+
+  const courtHist = {}, partnerHist = {};
+  const existingGames = new Array(N).fill(0);
+  for (let i = 0; i < N; i++) {
+    existingGames[i] = history.games[names[i]] || 0;
+    for (let j = i + 1; j < N; j++) {
+      const nk = hKey(names[i], names[j]);
+      if (history.courts[nk]) courtHist[pairKey(i, j)] = history.courts[nk];
+      if (history.partners[nk]) partnerHist[pairKey(i, j)] = history.partners[nk];
+    }
+  }
+
+  const restSchedule = buildRestSchedule(N, numRest, numRounds * 3, existingGames);
+  const usedConfigs = new Set();
+  const rounds = [];
+
+  for (let r = 0; r < numRounds * 3 && rounds.length < numRounds; r++) {
+    const restSet = restSchedule[r % restSchedule.length];
+    const active = [];
+    for (let i = 0; i < N; i++) if (!restSet.has(i)) active.push(i);
+    active.sort((a, b) => a - b);
+
+    let courts;
+    if (numCourts === 1) {
+      const s = active;
+      const opts = [
+        { team1: [s[0], s[3]], team2: [s[1], s[2]] },
+        { team1: [s[0], s[2]], team2: [s[1], s[3]] },
+        { team1: [s[0], s[1]], team2: [s[2], s[3]] },
+      ];
+      let best = opts[0], bs = -Infinity;
+      for (const o of opts) {
+        const sc = -((partnerHist[pairKey(o.team1[0],o.team1[1])]||0)+(partnerHist[pairKey(o.team2[0],o.team2[1])]||0));
+        if (sc > bs) { bs = sc; best = o; }
+      }
+      courts = [best];
+    } else {
+      const K = numCourts;
+      const Q1=active.slice(0,K), Q2=active.slice(K,2*K), Q3=active.slice(2*K,3*K), Q4=active.slice(3*K,4*K);
+      let bestG = null, bestS = -Infinity;
+      for (let s1=0;s1<K;s1++) for (let s2=0;s2<K;s2++) for (let s3=0;s3<K;s3++) for (let s4=0;s4<K;s4++) {
+        let sc = 0; const gs = [];
+        for (let c=0;c<K;c++) {
+          const g=[Q1[(c+s1)%K],Q2[(c+s2)%K],Q3[(c+s3)%K],Q4[(c+s4)%K]]; gs.push(g);
+          for (let a=0;a<4;a++) for (let b=a+1;b<4;b++) sc -= (courtHist[pairKey(g[a],g[b])]||0);
+        }
+        if (sc > bestS) { bestS = sc; bestG = gs; }
+      }
+      courts = [];
+      for (const g of bestG) {
+        const cp = [...g].sort((a,b)=>a-b);
+        const opts = [
+          { team1:[cp[0],cp[3]], team2:[cp[1],cp[2]] },
+          { team1:[cp[0],cp[2]], team2:[cp[1],cp[3]] },
+        ];
+        let best=opts[0], bs=-Infinity;
+        for (const o of opts) {
+          const sc=-((partnerHist[pairKey(o.team1[0],o.team1[1])]||0)*3+(partnerHist[pairKey(o.team2[0],o.team2[1])]||0)*3);
+          if (sc>bs){bs=sc;best=o;}
+        }
+        courts.push(best);
+      }
+    }
+
+    const cfgKey = courts.map(c=>{
+      const t1=[...c.team1].sort((a,b)=>a-b).join(',');
+      const t2=[...c.team2].sort((a,b)=>a-b).join(',');
+      return [t1,t2].sort().join('v');
+    }).sort().join('|')+'||'+Array.from(restSet).sort().join(',');
+    if (usedConfigs.has(cfgKey)) continue;
+    usedConfigs.add(cfgKey);
+
+    for (const court of courts) {
+      const all=[...court.team1,...court.team2];
+      for (let a=0;a<all.length;a++) for (let b=a+1;b<all.length;b++) {
+        const ck=pairKey(all[a],all[b]); courtHist[ck]=(courtHist[ck]||0)+1;
+      }
+      partnerHist[pairKey(court.team1[0],court.team1[1])]=(partnerHist[pairKey(court.team1[0],court.team1[1])]||0)+1;
+      partnerHist[pairKey(court.team2[0],court.team2[1])]=(partnerHist[pairKey(court.team2[0],court.team2[1])]||0)+1;
+    }
+    rounds.push({ courts, resting: Array.from(restSet).sort((a,b)=>a-b) });
+  }
+  return rounds;
+}
+
+function commitToHistory(rounds, names) {
+  rounds.forEach(round => {
+    history.totalRounds++;
+    round.courts.forEach(court => {
+      const all = [...court.team1, ...court.team2];
+      all.forEach(i => { history.games[names[i]] = (history.games[names[i]]||0)+1; });
+      for (let a=0;a<all.length;a++) for (let b=a+1;b<all.length;b++) {
+        const nk=hKey(names[all[a]],names[all[b]]); history.courts[nk]=(history.courts[nk]||0)+1;
+      }
+      [court.team1, court.team2].forEach(team => {
+        team.forEach(i => team.forEach(j => {
+          if (i!==j) { const nk=hKey(names[i],names[j]); history.partners[nk]=(history.partners[nk]||0)+1; }
+        }));
+      });
+    });
+  });
+  updateHistoryBanner();
+}
+
+function calcAutoRounds(N) {
+  if (N < 4) return 0;
+  const K = Math.floor(N / 4);
+  if (K <= 1) return Math.min(5, N);
+  return Math.min(Math.max(K + 2, 4), 7);
+}
+
+// =============================================
+// Generate & Render
+// =============================================
+function generate() {
+  const names = getFilledNames();
+  const N = names.length;
+  if (N < 4) { alert('Need at least 4 named players.'); return; }
+  if (new Set(names).size < N) { alert('Duplicate player names found. Please use unique names.'); return; }
+
+  const sel = document.getElementById('roundSelect').value;
+  const numRounds = sel === 'auto' ? calcAutoRounds(N) : parseInt(sel);
+  const rounds = generateRounds(names, numRounds);
+  if (!rounds || rounds.length === 0) { alert('Could not generate matches.'); return; }
+
+  commitToHistory(rounds, names);
+  renderResults(rounds, names);
+}
+
+function renderResults(rounds, names) {
+  const container = document.getElementById('results');
+  let html = '';
+  const startRound = history.totalRounds - rounds.length;
+
+  rounds.forEach((round, ri) => {
+    const rn = startRound + ri + 1;
+    html += `<div class="card"><div class="round-header">Round ${rn}</div><div class="courts-grid">`;
+    round.courts.forEach((court, ci) => {
+      html += `<div class="court-card">
+        <div class="court-label">Court ${ci+1}</div>
+        <div class="team team-a"><div class="team-dot dot-a"></div>
+          <div class="team-players">${esc(court.team1.map(i=>names[i]).join(' & '))}</div></div>
+        <div class="vs-label">VS</div>
+        <div class="team team-b"><div class="team-dot dot-b"></div>
+          <div class="team-players">${esc(court.team2.map(i=>names[i]).join(' & '))}</div></div>
+      </div>`;
+    });
+    html += `</div>`;
+    if (round.resting.length > 0)
+      html += `<div class="rest-info">☕ Resting: <span>${esc(round.resting.map(i=>names[i]).join(', '))}</span></div>`;
+    html += `</div>`;
+  });
+
+  html += renderSummary(names);
+  container.innerHTML = html;
+  container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderSummary(names) {
+  const N = names.length;
+  let html = `<div class="card"><div class="summary-card">`;
+  html += `<div class="summary-title">📊 Player Summary (Cumulative)</div><div class="summary-grid">`;
+  for (let i = 0; i < N; i++) {
+    const g = history.games[names[i]] || 0;
+    let p = 0;
+    for (let j = 0; j < N; j++) if (i!==j && (history.partners[hKey(names[i],names[j])]||0)>0) p++;
+    html += `<div class="summary-item">
+      <span class="summary-name">${esc(names[i])}</span>
+      <span class="summary-stat">${g} game${g!==1?'s':''} / ${p} partner${p!==1?'s':''}</span>
+    </div>`;
+  }
+  html += `</div></div></div>`;
+  return html;
+}
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// =============================================
+// Init
+// =============================================
+for (let i = 0; i < INIT_ROWS; i++) addRow('', true);
+updateUI();
+updateHistoryBanner();
+refreshEventSelect();
+</script>
+
+</body>
+</html>
